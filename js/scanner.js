@@ -5,6 +5,7 @@
 import { isValidGtin } from './nutrition.js';
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+const SIZE = { width: { ideal: 1280 }, height: { ideal: 720 } };
 let detectorPromise;
 
 async function loadPonyfill() {
@@ -66,14 +67,54 @@ export class Scanner {
     const detector = await getDetector();
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      video: { facingMode: { ideal: 'environment' }, ...SIZE },
     });
-    this.video.srcObject = this.stream;
-    await this.video.play();
+    await this.attach();
+    // Phones with several back cameras: Chrome may open one without a flash.
+    // If so, look for a back camera that has one.
+    if (!this.torchSupported) await this.findTorchCamera().catch(() => {});
     this.running = true;
     this.lastCode = null;
     this.hits = 0;
     this.loop(detector);
+  }
+
+  async attach() {
+    this.video.srcObject = this.stream;
+    await this.video.play();
+    // Some Android phones only report the flash once the camera is delivering frames.
+    if (!this.torchSupported) await new Promise((r) => setTimeout(r, 300));
+  }
+
+  get track() { return this.stream?.getVideoTracks()[0]; }
+
+  /** Opens the other back cameras one by one and keeps the first with a flash. */
+  async findTorchCamera() {
+    const current = this.track?.getSettings?.().deviceId;
+    const cams = (await navigator.mediaDevices.enumerateDevices())
+      .filter((d) => d.kind === 'videoinput' && d.deviceId && d.deviceId !== current)
+      .filter((d) => !/front|user|face/i.test(d.label));
+    for (const cam of cams) {
+      this.stream.getTracks().forEach((t) => t.stop());
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: cam.deviceId }, ...SIZE } });
+      } catch { continue; }
+      const caps = stream.getVideoTracks()[0]?.getCapabilities?.() || {};
+      if (caps.torch || caps.fillLightMode?.includes?.('flash')) {
+        this.stream = stream;
+        await this.attach();
+        return true;
+      }
+      stream.getTracks().forEach((t) => t.stop());
+    }
+    // None had a flash: go back to the camera Chrome picked.
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: current ? { deviceId: { exact: current }, ...SIZE } : { facingMode: { ideal: 'environment' }, ...SIZE },
+    });
+    await this.attach();
+    return false;
   }
 
   async loop(detector) {
@@ -104,13 +145,47 @@ export class Scanner {
   }
 
   get torchSupported() {
-    const track = this.stream?.getVideoTracks()[0];
-    return !!track?.getCapabilities?.().torch;
+    const caps = this.track?.getCapabilities?.() || {};
+    return !!caps.torch;
   }
 
+  /** True if the camera reports the flash in the wanted state (or doesn't say). */
+  torchIs(on) {
+    const t = this.track?.getSettings?.().torch;
+    return t === undefined ? null : t === on;
+  }
+
+  /**
+   * Turns the flash on or off. Android Chrome differs between phones, so this tries
+   * the standard way, then the plain constraint, then wakes the camera's photo
+   * settings (some phones ignore the flash until ImageCapture has been asked).
+   * Returns true when it worked.
+   */
   async setTorch(on) {
-    const track = this.stream?.getVideoTracks()[0];
-    if (track) await track.applyConstraints({ advanced: [{ torch: on }] });
+    const track = this.track;
+    if (!track) return false;
+    const attempts = [
+      () => track.applyConstraints({ advanced: [{ torch: on }] }),
+      () => track.applyConstraints({ torch: on }),
+      async () => {
+        if (!('ImageCapture' in window)) throw new Error('no ImageCapture');
+        const ic = new window.ImageCapture(track);
+        await ic.getPhotoCapabilities().catch(() => {});
+        await ic.getPhotoSettings?.().catch(() => {});
+        await track.applyConstraints({ advanced: [{ torch: on }] });
+      },
+    ];
+    let lastErr;
+    for (const attempt of attempts) {
+      try {
+        await attempt();
+        await new Promise((r) => setTimeout(r, 150));
+        const ok = this.torchIs(on);
+        if (ok !== false) return true;
+      } catch (err) { lastErr = err; }
+    }
+    if (lastErr && !on) throw lastErr;
+    return false;
   }
 
   stop() {

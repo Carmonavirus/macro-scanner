@@ -87,6 +87,7 @@ main.loading { opacity: .6; transition: opacity .2s .15s; }
 .reticle { display: none; position: absolute; left: 12%; right: 12%; top: 32%; bottom: 32%; border: 3px solid rgba(255,255,255,.9); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); }
 .camera.live .reticle { display: block; }
 .camera-controls { position: absolute; top: 10px; right: 10px; display: flex; gap: 8px; }
+.btn.round.on { background: #ffd54a; color: #222; }
 .camera-controls[hidden], .btn[hidden] { display: none; }
 
 .hint { color: var(--muted); font-size: .9rem; margin: 0; }
