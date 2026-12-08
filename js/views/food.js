@@ -107,6 +107,9 @@ export async function renderAdd(el, date, mealId) {
     try {
       await scanner.start();
       cameraUi(true);
+      torchOn = false;
+      $('#btn-torch', el).classList.remove('on');
+      $('#btn-torch', el).setAttribute('aria-pressed', 'false');
       $('#btn-torch', el).hidden = !scanner.torchSupported;
       setStatus('Looking for a barcode…');
     } catch (err) {
@@ -121,8 +124,15 @@ export async function renderAdd(el, date, mealId) {
   $('#btn-start', el).addEventListener('click', start);
   $('#btn-stop', el).addEventListener('click', () => { stopCamera(); cameraUi(false); setStatus(''); });
   $('#btn-torch', el).addEventListener('click', async () => {
-    torchOn = !torchOn;
-    try { await scanner?.setTorch(torchOn); } catch { /* not supported */ }
+    const btn = $('#btn-torch', el);
+    const want = !torchOn;
+    let ok = false;
+    try { ok = await scanner?.setTorch(want); } catch { ok = false; }
+    if (ok) torchOn = want;
+    btn.classList.toggle('on', torchOn);
+    btn.setAttribute('aria-pressed', String(torchOn));
+    if (!ok && want) setStatus('The flashlight didn’t turn on with this camera. Try more light, or type the number below.', 'error');
+    else setStatus('Looking for a barcode…');
   });
   $('#form-code', el).addEventListener('submit', (e) => {
     e.preventDefault();
