@@ -193,3 +193,45 @@ export function searchGeneric(query, limit = 20) {
   }
   return hits.sort((a, b) => a[0] - b[0] || a[1].name.length - b[1].name.length).slice(0, limit).map(([, g]) => g);
 }
+
+// Foods you count rather than weigh: grams of ONE piece (edible part, typical medium size
+// sold in Germany), and what one / several are called. Used for "3 eggs" style amounts.
+const PIECES = {
+  apfel: [180, 'apple', 'apples'], banane: [120, 'banana', 'bananas'], orange: [150, 'orange', 'oranges'],
+  mandarine: [75, 'mandarin', 'mandarins'], birne: [180, 'pear', 'pears'], kiwi: [75, 'kiwi', 'kiwis'],
+  pfirsich: [150, 'peach', 'peaches'], nektarine: [140, 'nectarine', 'nectarines'], pflaume: [65, 'plum', 'plums'],
+  aprikose: [35, 'apricot', 'apricots'], zitrone: [60, 'lemon', 'lemons'], grapefruit: [250, 'grapefruit', 'grapefruits'],
+  avocado: [140, 'avocado', 'avocados'], datteln: [8, 'date', 'dates'], erdbeeren: [12, 'strawberry', 'strawberries'],
+  tomate: [120, 'tomato', 'tomatoes'], cherrytomaten: [15, 'cherry tomato', 'cherry tomatoes'],
+  gurke: [300, 'cucumber', 'cucumbers'], 'paprika-rot': [150, 'pepper', 'peppers'], 'paprika-gruen': [150, 'pepper', 'peppers'],
+  karotte: [60, 'carrot', 'carrots'], zucchini: [200, 'courgette', 'courgettes'], aubergine: [300, 'aubergine', 'aubergines'],
+  zwiebel: [110, 'onion', 'onions'], knoblauch: [3, 'clove', 'cloves'], kartoffel: [150, 'potato', 'potatoes'],
+  'kartoffel-gekocht': [150, 'potato', 'potatoes'], suesskartoffel: [200, 'sweet potato', 'sweet potatoes'],
+  champignons: [18, 'mushroom', 'mushrooms'], kohlrabi: [250, 'kohlrabi', 'kohlrabis'], sellerie: [40, 'stalk', 'stalks'],
+  radieschen: [10, 'radish', 'radishes'],
+  wrap: [62, 'wrap', 'wraps'], vollkornbrot: [50, 'slice', 'slices'], mischbrot: [50, 'slice', 'slices'],
+  broetchen: [60, 'roll', 'rolls'], toast: [25, 'slice', 'slices'],
+  ei: [55, 'egg', 'eggs'], eiklar: [33, 'egg white', 'egg whites'], gouda: [30, 'slice', 'slices'],
+  mozzarella: [125, 'ball', 'balls'], naturjoghurt: [150, 'pot', 'pots'], magerquark: [250, 'tub', 'tubs'],
+  haehnchenbrust: [150, 'fillet', 'fillets'], 'haehnchenbrust-gebraten': [120, 'fillet', 'fillets'],
+  putenbrust: [150, 'fillet', 'fillets'], lachs: [125, 'fillet', 'fillets'], rindfleisch: [200, 'steak', 'steaks'],
+  thunfisch: [130, 'can', 'cans'], proteinpulver: [30, 'scoop', 'scoops'],
+};
+
+/** How much one piece of a basic food weighs, or null for foods you weigh: { grams, one, many }. */
+export function pieceFor(code) {
+  if (!isGeneric(code)) return null;
+  const p = PIECES[code.slice(PREFIX.length)];
+  return p ? { grams: p[0], one: p[1], many: p[2] } : null;
+}
+
+/** "3 eggs" for an amount that is a whole (or half) number of pieces, else ''. */
+export function piecesText(code, grams) {
+  const p = pieceFor(code);
+  if (!p || !(grams > 0)) return '';
+  const n = grams / p.grams;
+  if (Math.abs(n * 2 - Math.round(n * 2)) > 0.01) return '';
+  const r = Math.round(n * 2) / 2;
+  const num = r === 0.5 ? '½' : Number.isInteger(r) ? String(r) : `${Math.floor(r)}½`;
+  return `${num} ${r <= 1 ? p.one : p.many}`;
+}

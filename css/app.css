@@ -715,3 +715,8 @@ html, body { overflow-x: clip; } /* the day slides sideways without making the p
 .guess-kcal { margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
 .guess-size { margin: 10px 0; }
 .guess-photo { justify-content: center; cursor: pointer; }
+
+/* "How many" stepper for counted foods (eggs, bananas…) */
+.pieces { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.pieces-label { font-weight: 600; }
+.pieces .count { font-size: 1.15rem; min-width: 36px; }

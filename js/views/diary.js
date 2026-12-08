@@ -9,6 +9,7 @@ import { installBanner, backupBanner } from './more.js';
 import { supplementsCard, bindSupplements } from './supplements.js';
 import { workoutsCard } from './hevy.js';
 import { icon } from '../icons.js';
+import { piecesText } from '../generic.js';
 import { stepsOn, stepsUpdatedAt, refreshSteps, stepKcal } from '../steps.js';
 
 // Meals folded shut by the user (by meal id, e.g. "breakfast"), remembered on this phone.
@@ -182,7 +183,7 @@ export async function renderDiary(el, dateParam) {
           const head = g.first && g.size > 1 ? `<li class="entry-time">${icon('clock')}${esc(timeOf(e.at))}${g.name ? ` · ${esc(g.name)}` : ''}</li>` : '';
           const when = g.size > 1 || !e.at ? '' : ` · ${esc(timeOf(e.at))}`;
           return `${head}<li class="swipe" data-entry="${e.id}"><button type="button" class="swipe-del" tabindex="-1" aria-hidden="true">${icon('trash-2')}<span>Delete</span></button><a ${tintAttrs(e.per100, 'swipe-row')} draggable="false" href="#/entry/${e.id}">
-            <span class="info"><strong>${esc(e.name)}</strong><span class="muted small item-macros">${fmt(e.grams)} ${esc(e.unit || 'g')} · ${pmf(v)}${when}</span></span>
+            <span class="info"><strong>${esc(e.name)}</strong><span class="muted small item-macros">${(e.unit || 'g') === 'g' && piecesText(e.code, e.grams) ? `${esc(piecesText(e.code, e.grams))}, ` : ''}${fmt(e.grams)} ${esc(e.unit || 'g')} · ${pmf(v)}${when}</span></span>
             <span class="kcal">${fmt(v.kcal, 'kcal')}<small> kcal</small></span></a></li>`;
         }).join('')}</ul>` : ''}
         ${meal.id === '_other' ? '' : `<button class="btn add" data-add="${esc(meal.id)}">${icon('plus')} Add food</button>`}

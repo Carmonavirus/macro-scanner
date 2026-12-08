@@ -186,6 +186,41 @@ export function bindAmountSlider(root, onChange) {
   return { sync: () => { const v = parseNum(input.value) || 0; setMax(v); range.value = String(v); } };
 }
 
+/** "How many" stepper for foods you count (eggs, bananas…); sets the grams box for you. */
+export function pieceStepper(piece, grams) {
+  if (!piece) return '';
+  return `<div class="pieces">
+    <span class="pieces-label">How many</span>
+    <div class="stepper">
+      <button type="button" class="btn icon ghost" id="pc-dec" aria-label="One less">${icon('minus')}</button>
+      <span class="count" id="pc-n" aria-live="polite"></span>
+      <button type="button" class="btn icon ghost" id="pc-inc" aria-label="One more">${icon('plus')}</button>
+    </div>
+    <span class="muted" id="pc-what"></span>
+  </div>`;
+}
+
+/** Wire the stepper to #grams (and the slider). Returns { sync } to call after the grams change. */
+export function bindPieceStepper(root, piece, slider, onChange) {
+  const n = $('#pc-n', root);
+  if (!piece || !n) return { sync() {} };
+  const input = $('#grams', root);
+  const count = () => (parseNum(input.value) || 0) / piece.grams;
+  const sync = () => {
+    const c = count();
+    const exact = Math.abs(c - Math.round(c)) < 0.01;
+    const r = Math.round(c * 10) / 10;
+    n.textContent = exact ? String(Math.round(c)) : `≈${r}`;
+    $('#pc-what', root).textContent = `${Math.round(c) === 1 && exact ? piece.one : piece.many} · ${fmt(piece.grams)} g each`;
+    $('#pc-dec', root).disabled = c <= 1.0001;
+  };
+  const set = (c) => { input.value = fmt(c * piece.grams); slider?.sync(); sync(); onChange(); };
+  $('#pc-dec', root).addEventListener('click', () => { const c = count(); set(Math.max(1, Math.abs(c - Math.round(c)) < 0.01 ? Math.round(c) - 1 : Math.floor(c))); });
+  $('#pc-inc', root).addEventListener('click', () => { const c = count(); set(Math.abs(c - Math.round(c)) < 0.01 ? Math.round(c) + 1 : Math.ceil(c)); });
+  sync();
+  return { sync };
+}
+
 /** The slim day total: kcal eaten / goal, kcal left, and P/C/F with their colours. */
 export function dayMiniHtml(day, goals) {
   const g = goals || {};
