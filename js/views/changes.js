@@ -2,6 +2,7 @@
 import { esc } from '../ui.js';
 
 export const CHANGES = [
+  { v: 'v68', date: '2026-12-08', items: ['Foods you count, like eggs, bananas, apples, bread slices or chicken fillets, have a “How many” − / + counter: pick 3 eggs and the grams are filled in for you (typical size, e.g. egg 55 g, banana 120 g peeled, apple 180 g). You can still type or slide the grams.', 'The diary shows “3 eggs, 165 g” for these foods.'] },
   { v: 'v67', date: '2026-11-09', items: ['Workout calories now go exercise by exercise: each one shows its kcal, and heavier weights and more reps count more (weight × reps × how far the weight moves, plus your body weight for squats, pull-ups, dips…).'] },
   { v: 'v66', date: '2026-11-09', items: ['Hevy workouts show an estimate of the calories you burned (🔥 ≈ N kcal), from the workout’s length, how many sets you did, any cardio and your weight in Goals. Open a workout to see how it was worked out.'] },
   { v: 'v65', date: '2026-11-06', items: ['Restaurant dish: add a photo or screenshot of the menu and just type the dish’s number.'] },

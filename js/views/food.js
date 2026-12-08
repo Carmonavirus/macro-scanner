@@ -8,9 +8,9 @@ import { today, isValidKey, dayLabel } from '../dates.js';
 import {
   MACROS, hasMacros, scale, fmt, isValidGtin, isGermanCode, productFromForm, entryMacros, totals, tintAttrs,
 } from '../nutrition.js';
-import { $, $$, esc, go, backTo, nav, macroTiles, parseNum, toast, amountSlider, bindAmountSlider, dayMiniHtml } from '../ui.js';
+import { $, $$, esc, go, backTo, nav, macroTiles, parseNum, toast, amountSlider, bindAmountSlider, dayMiniHtml, pieceStepper, bindPieceStepper } from '../ui.js';
 import { icon } from '../icons.js';
-import { searchGeneric, isGeneric, genericProduct, emojiFor } from '../generic.js';
+import { searchGeneric, isGeneric, genericProduct, emojiFor, pieceFor } from '../generic.js';
 
 let scanner;
 export function stopCamera() { scanner?.stop(); scanner = null; }
@@ -244,7 +244,8 @@ export async function renderProduct(el, code, query) {
   const opts = portionOptions(p);
   const complete = hasMacros(p);
   const isCustom = code.startsWith('custom-') || isGeneric(code);
-  const start = p.servingGrams || 100;
+  const piece = p.unit === 'g' ? pieceFor(code) : null;
+  const start = piece?.grams || p.servingGrams || 100;
 
   el.innerHTML = `
     <div class="product-head">
@@ -259,6 +260,7 @@ export async function renderProduct(el, code, query) {
     ${complete ? '' : `<div class="notice">Some macros are missing for this product.
         <button class="btn primary" id="btn-fill">Enter them from the label</button></div>`}
     <div class="portion">
+      ${pieceStepper(piece)}
       <div class="chips">${opts.map((o) => `<button class="chip" data-g="${o.grams}">${esc(o.label)}</button>`).join('')}</div>
       <label class="amount">Amount <input id="grams" type="text" inputmode="decimal" value="${fmt(start)}"> ${esc(p.unit)}</label>
       ${amountSlider(start, Math.max(...opts.map((o) => o.grams)), p.unit)}
@@ -286,6 +288,7 @@ export async function renderProduct(el, code, query) {
       <td>${fmt(v[m.key], m.key)}${Number.isFinite(v[m.key]) ? ' ' + m.unit : ''}</td></tr>`).join('');
     $$('.chip', el).forEach((c) => c.classList.toggle('active', Math.abs(Number(c.dataset.g) - g) < 0.05));
     $('#btn-log', el).disabled = !complete || g <= 0;
+    pieces?.sync();
   };
   $$('.chip', el).forEach((c) => c.addEventListener('click', () => {
     gramsInput.value = fmt(Number(c.dataset.g));
@@ -293,7 +296,9 @@ export async function renderProduct(el, code, query) {
     render();
   }));
   gramsInput.addEventListener('input', render);
+  let pieces = null;
   const slider = bindAmountSlider(el, render);
+  pieces = bindPieceStepper(el, piece, slider, render);
   render();
 
   $('#btn-log', el).addEventListener('click', async () => {
@@ -378,6 +383,7 @@ export async function renderEntry(el, id) {
   const entry = await db.getEntry(Number(id));
   if (!entry) { el.innerHTML = '<p class="empty">This entry no longer exists.</p>'; return; }
   const meals = await db.mealsForDate(entry.date);
+  const piece = (entry.unit || 'g') === 'g' ? pieceFor(entry.code) : null;
 
   el.innerHTML = `
     <h2>${esc(entry.name)}</h2>
@@ -386,6 +392,7 @@ export async function renderEntry(el, id) {
       <label>Meal
         <select id="meal">${meals.map((m) => `<option value="${esc(m.id)}" ${m.id === entry.meal ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>
       </label>
+      ${pieceStepper(piece)}
       <label>Amount (${esc(entry.unit || 'g')})<input id="grams" type="text" inputmode="decimal" value="${fmt(entry.grams)}"></label>
       ${amountSlider(entry.grams, 0, entry.unit || 'g')}
     </div>
@@ -395,9 +402,14 @@ export async function renderEntry(el, id) {
       <button class="btn danger with-ic" id="btn-delete">${icon('trash-2')} Remove</button>
     </div>
   `;
-  const render = () => { $('#tiles', el).innerHTML = macroTiles(entryMacros({ ...entry, grams: parseNum($('#grams', el).value) || 0 })); };
+  let pieces = null;
+  const render = () => {
+    $('#tiles', el).innerHTML = macroTiles(entryMacros({ ...entry, grams: parseNum($('#grams', el).value) || 0 }));
+    pieces?.sync();
+  };
   $('#grams', el).addEventListener('input', render);
-  bindAmountSlider(el, render);
+  const slider = bindAmountSlider(el, render);
+  pieces = bindPieceStepper(el, piece, slider, render);
   render();
 
   const done = () => backTo(nav.diaryDepth, `#/day/${entry.date}`);
